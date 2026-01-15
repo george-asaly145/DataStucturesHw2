@@ -12,14 +12,20 @@
 
 #ifndef HUNTECH26A2_H_
 #define HUNTECH26A2_H_
+#include <memory>
+using namespace std;
+
 #include "wet2util.h"
+#include "union-find.h"
+#include "hunter.h"
+#include "AVL.h"
+#include "squad.h"
 
 
 class Huntech {
 private:
-    //
-    // Here you may add anything you need to implement your Huntech class
-    //
+    UnionFind<shared_ptr<Hunter>,shared_ptr<Squad>> hunters;
+    AVL<int,shared_ptr<Squad>> squads;
 
 public:
     // <DO-NOT-MODIFY> {

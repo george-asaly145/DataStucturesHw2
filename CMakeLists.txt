@@ -12,4 +12,7 @@ add_executable(DS_wet2_Winter_2026_01
     wet2util.h
         AVL.h
         hash.h
+        hunter.h
+        squad.h
+        union-find.h
 )
