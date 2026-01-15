@@ -3,7 +3,6 @@
 #include "wet2util.h"
 
 class Hunter {
-private:
     int hunter_id;
     NenAbility ability;
     int squadId;
