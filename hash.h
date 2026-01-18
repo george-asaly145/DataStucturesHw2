@@ -139,4 +139,32 @@ public:
         }
         return false;
     }
+
+    T* findPtr(int key) {
+        for (int i = 0; i < capacity; i++) {
+            int idx = hash(key, i);
+            if (state[idx] == EMPTY) return nullptr;
+            if (state[idx] == OCCUPIED && keys[idx] == key) return &values[idx];
+        }
+        return nullptr;
+    }
+
+    const T* findPtr(int key) const {
+        for (int i = 0; i < capacity; i++) {
+            int idx = hash(key, i);
+            if (state[idx] == EMPTY) return nullptr;
+            if (state[idx] == OCCUPIED && keys[idx] == key) return &values[idx];
+        }
+        return nullptr;
+    }
+
+    template <typename Func>
+    void forEachOccupied(Func f) const {
+        for (int i = 0; i < capacity; i++) {
+            if (state[i] == OCCUPIED) {
+                f(keys[i], values[i]);
+            }
+        }
+    }
+
 };

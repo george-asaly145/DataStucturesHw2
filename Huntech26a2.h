@@ -24,8 +24,17 @@ using namespace std;
 
 class Huntech {
 private:
-    UnionFind<shared_ptr<Hunter>,shared_ptr<Squad>> hunters;
-    AVL<int,shared_ptr<Squad>> squads;
+    struct AuraKey {
+        int aura;
+        int squadId;
+        bool operator<(const AuraKey& o) const {
+            if (aura != o.aura) return aura < o.aura;
+            return squadId < o.squadId;
+        }
+        bool operator>(const AuraKey& o) const { return o < *this; }
+    };
+    UnionFind<int,shared_ptr<Squad>> hunters;
+    AVL<AuraKey,shared_ptr<Squad>> squads;
 
 public:
     // <DO-NOT-MODIFY> {

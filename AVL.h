@@ -11,10 +11,11 @@ class AVL {
         Node *right;
         int left_height;
         int right_height;
+        int subtreeSize;
 
         Node(const K &k, const T &d): key(k), data(d), left(nullptr),
                                       right(nullptr)
-                                      , left_height(0), right_height(0) {
+                                      , left_height(0), right_height(0),subtreeSize(1) {
         }
     };
 
@@ -40,6 +41,8 @@ public:
         if (!n) return;
         n->left_height = height(n->left);
         n->right_height = height(n->right);
+        n->subtreeSize = 1 + size(n->left) + size(n->right);
+
     }
 
     Node *insert(T data, K key, Node *currNode) {
@@ -240,5 +243,24 @@ public:
         delete curr->data;
         delete curr;
     }
+    int size(Node* n) const {
+        return n ? n->subtreeSize : 0;
+    }
+    T* select(int i) {
+        if (i < 0 || i >= size(root)) return nullptr;
+        Node* n = selectNode(root, i);
+        return n ? &n->data : nullptr;
+    }
+
+    Node* selectNode(Node* node, int i) {
+        if (!node) return nullptr;
+
+        int leftSize = size(node->left);
+        if (i < leftSize) return selectNode(node->left, i);
+        if (i == leftSize) return node;
+        return selectNode(node->right, i - leftSize - 1);
+    }
+
 };
+
 #endif
