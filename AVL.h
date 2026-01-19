@@ -252,6 +252,12 @@ public:
         return n ? &n->data : nullptr;
     }
 
+    T* selectReverse(int i) {
+        if (i < 0 || i >= size(root)) return nullptr;
+        Node* n = selectNode(root, size(root) - 1 - i);
+        return n ? &n->data : nullptr;
+    }
+
     Node* selectNode(Node* node, int i) {
         if (!node) return nullptr;
 

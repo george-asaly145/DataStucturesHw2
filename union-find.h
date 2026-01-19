@@ -1,4 +1,5 @@
 #include <stdexcept>
+#include "wet2util.h"
 
 template<typename ElemInfo, typename RootInfo>
 class UnionFind {
@@ -10,10 +11,13 @@ class UnionFind {
         ElemInfo elem_info;
         RootInfo root_info;
 
-        Cell() : parent(-1), set_size(0), elem_info(), root_info() {}
+        NenAbility nenToParent;
+        int fightsToParent;
+
+        Cell() : parent(-1), set_size(0), elem_info(), root_info(), nenToParent(), fightsToParent(0) {}
 
         Cell(int p, int s, const ElemInfo &e, const RootInfo &r)
-            : parent(p), set_size(s), elem_info(e), root_info(r) {}
+            : parent(p), set_size(s), elem_info(e), root_info(r), nenToParent(), fightsToParent(0) {}
     };
 
     Cell *arr;
@@ -78,14 +82,28 @@ public:
 
     int find(int x) {
         int r = x;
+        NenAbility totalNen;
+        int totalFights = 0;
         while (arr[r].parent != r) {
+            totalNen += arr[r].nenToParent;
+            totalFights += arr[r].fightsToParent;
             r = arr[r].parent;
         }
 
         int v = x;
+        NenAbility accNen;
+        int accFights = 0;
         while (arr[v].parent != v) {
             int next = arr[v].parent;
+            NenAbility oldNen = arr[v].nenToParent;
+            int oldFights = arr[v].fightsToParent;
+
+            arr[v].nenToParent = totalNen - accNen;
+            arr[v].fightsToParent = totalFights - accFights;
             arr[v].parent = r;
+
+            accNen += oldNen;
+            accFights += oldFights;
             v = next;
         }
 
@@ -94,6 +112,20 @@ public:
 
     bool sameSet(int a, int b) {
         return find(a) == find(b);
+    }
+
+    struct Offsets {
+        int root;
+        NenAbility nen;
+        int fights;
+    };
+
+    Offsets getOffsets(int x) {
+        int r = find(x);
+        if (x == r) {
+            return {r, NenAbility(), 0};
+        }
+        return {r, arr[x].nenToParent, arr[x].fightsToParent};
     }
 
     int setSize(int x) {
@@ -110,21 +142,16 @@ public:
         return arr[r].root_info;
     }
 
-    int unite(int a, int b) {
+    int unite(int a, int b, const NenAbility& bNenOffset, int bFightsOffset) {
         int ra = find(a);
         int rb = find(b);
         if (ra == rb) return ra;
-
-        if (arr[ra].set_size < arr[rb].set_size) {
-            int tmp = ra;
-            ra = rb;
-            rb = tmp;
-        }
-
+        arr[rb].nenToParent = bNenOffset;
+        arr[rb].fightsToParent = bFightsOffset;
         arr[rb].parent = ra;
         arr[ra].set_size += arr[rb].set_size;
 
-
         return ra;
     }
+
 };
