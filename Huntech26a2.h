@@ -20,7 +20,7 @@ using namespace std;
 #include "hunter.h"
 #include "AVL.h"
 #include "squad.h"
-
+#include "hash.h"
 
 class Huntech {
 private:
@@ -35,6 +35,8 @@ private:
     };
     UnionFind<int,shared_ptr<Squad>> hunters;
     AVL<AuraKey,shared_ptr<Squad>> squads;
+    HashTable<int> hunterIdMap;
+    HashTable<shared_ptr<Squad>> squadIdMap;
 
 public:
     // <DO-NOT-MODIFY> {
