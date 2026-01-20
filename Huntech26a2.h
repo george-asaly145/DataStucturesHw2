@@ -25,7 +25,7 @@ using namespace std;
 class Huntech {
 private:
     struct AuraKey {
-        int aura;
+        long long aura;
         int squadId;
         bool operator<(const AuraKey& o) const {
             if (aura != o.aura) return aura < o.aura;

@@ -7,7 +7,7 @@
 class Squad {
     int squadId;
     int experience;
-    int totalAura;
+    long long totalAura;
     NenAbility totalNenAbility;
     bool active;
 
@@ -75,10 +75,28 @@ public:
     }
 
     void mergeWith(shared_ptr<Squad> other) {
-        while (huntersCapacity < huntersCount + other->huntersCount) {
-            ensureCapacity();
+        if (!other) return;
+
+        int needed = huntersCount + other->huntersCount;
+
+        // grow capacity to at least needed, in O(huntersCount) one-time copy
+        if (huntersCapacity < needed) {
+            int newCapacity = (huntersCapacity == 0) ? 4 : huntersCapacity;
+            while (newCapacity < needed) {
+                newCapacity *= 2;
+            }
+
+            int* newHunters = new int[newCapacity];
+            for (int i = 0; i < huntersCount; i++) {
+                newHunters[i] = hunters[i];
+            }
+
+            delete[] hunters;
+            hunters = newHunters;
+            huntersCapacity = newCapacity;
         }
 
+        // append other's hunters
         for (int i = 0; i < other->huntersCount; i++) {
             hunters[huntersCount++] = other->hunters[i];
         }
@@ -86,6 +104,7 @@ public:
         totalAura += other->totalAura;
         totalNenAbility += other->totalNenAbility;
     }
+
 };
 
 #endif // SQUAD_H

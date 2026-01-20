@@ -99,7 +99,7 @@ StatusType Huntech::add_hunter(int hunterId,
 
         HunterElemInfo hunterInfo(hunterId, nenType, aura, fightsHad);
 
-        int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad, 1));
+        int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad, 0));
 
         int positionInSquad = squad->addHunter(hunterIndex, nenType, aura);
 
@@ -107,10 +107,14 @@ StatusType Huntech::add_hunter(int hunterId,
             int lastHunterIndex = squad->getHunterAt(positionInSquad - 1);
 
             auto offsets = hunters.getOffsets(lastHunterIndex);
-            NenAbility prevAccumulatedNen = offsets.nen +
-                                           hunters.infoOfElement(lastHunterIndex).nenAbility;
+            NenAbility prevAccumulatedNen =
+                offsets.nen + hunters.infoOfElement(lastHunterIndex).nenAbility;
 
-            hunters.unite(lastHunterIndex, hunterIndex, prevAccumulatedNen, 0);
+            int head = squad->getHunterAt(0);
+            int headRoot = hunters.find(head);
+            int C = hunters.infoOfRoot(headRoot).counter;
+
+            hunters.unite(lastHunterIndex, hunterIndex, prevAccumulatedNen, -C);
         }
 
         hunterIdMap.insert(hunterId, hunterIndex);
@@ -203,12 +207,15 @@ output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
             return output_t<int>(StatusType::FAILURE);
         }
 
-        auto offsets = hunters.getOffsets(hunterIndex);
-
-        int totalFights = hunters.infoOfElement(hunterIndex).initialFights +
-                         hunters.infoOfRoot(hunterIndex).counter;
+        auto off = hunters.getOffsets(hunterIndex);
+        int totalFights =
+            hunters.infoOfElement(hunterIndex).initialFights +
+            off.fights +
+            hunters.infoOfRoot(off.root).counter;
 
         return output_t<int>(totalFights);
+
+
     } catch (const std::bad_alloc&) {
         return output_t<int>(StatusType::ALLOCATION_ERROR);
     }
@@ -260,14 +267,14 @@ output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
             return output_t<NenAbility>(StatusType::FAILURE);
         }
 
-        auto offsets = hunters.getOffsets(hunterIndex);
-        shared_ptr<Squad> squad = hunters.infoOfRoot(hunterIndex).squad;
+        auto off = hunters.getOffsets(hunterIndex);
+        shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
 
         if (!squad || !squad->isActive()) {
             return output_t<NenAbility>(StatusType::FAILURE);
         }
 
-        NenAbility partialNen = offsets.nen + hunters.infoOfElement(hunterIndex).nenAbility;
+        NenAbility partialNen = off.nen + hunters.infoOfElement(hunterIndex).nenAbility;
 
         return output_t<NenAbility>(partialNen);
     } catch (const std::bad_alloc&) {
@@ -318,15 +325,20 @@ if (forcingSquadId <= 0 || forcedSquadId <= 0 ||
             NenAbility forcingTotalNen = forcingOffsets.nen +
                                         hunters.infoOfElement(lastForcingIndex).nenAbility;
 
-            int forcingRoot = hunters.find(lastForcingIndex);
-            int forcedRoot = hunters.find(firstForcedIndex);
-            int forcedFightCounter = hunters.infoOfRoot(forcedRoot).counter;
+            int rootA = hunters.find(lastForcingIndex);
+            int rootB = hunters.find(firstForcedIndex);
 
-            hunters.unite(lastForcingIndex, firstForcedIndex, forcingTotalNen, 0);
+            int counterA = hunters.infoOfRoot(rootA).counter;
+            int counterB = hunters.infoOfRoot(rootB).counter;
+
+            // preserve forced hunters’ fight history after moving under forcing root
+            int fightsOffset = counterB - counterA;
+
+            hunters.unite(lastForcingIndex, firstForcedIndex, forcingTotalNen, fightsOffset);
 
             int newRoot = hunters.find(lastForcingIndex);
             hunters.infoOfRoot(newRoot).squad = forcing;
-            hunters.infoOfRoot(newRoot).counter += forcedFightCounter;
+            // DO NOT add counters here
 
             forcing->mergeWith(forced);
         }
