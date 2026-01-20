@@ -1,38 +1,91 @@
-#ifndef SQUAD_H_ 
-#define SQUAD_H_
-#include <memory> 
-using namespace std;
+#ifndef SQUAD_H
+#define SQUAD_H
 
-#include "hunter.h"
+#include "wet2util.h"
+#include <memory>
+
 class Squad {
-    int squad_id;
-    int expertise;
-    int num_hunters;
+    int squadId;
+    int experience;
     int totalAura;
     NenAbility totalNenAbility;
-    int fightsAdded;
+    bool active;
+
+    // Dynamic array to store hunter indices in chronological order
+    int* hunters;
+    int huntersCount;
+    int huntersCapacity;
+
+    void ensureCapacity() {
+        if (huntersCount >= huntersCapacity) {
+            int newCapacity = (huntersCapacity == 0) ? 4 : huntersCapacity * 2;
+            int* newHunters = new int[newCapacity];
+
+            for (int i = 0; i < huntersCount; i++) {
+                newHunters[i] = hunters[i];
+            }
+
+            delete[] hunters;
+            hunters = newHunters;
+            huntersCapacity = newCapacity;
+        }
+    }
 
 public:
-    Squad(int id): squad_id(id), expertise(0),
-    num_hunters(0), totalAura(0), totalNenAbility(), fightsAdded(0){}
+    Squad(int id) : squadId(id), experience(0), totalAura(0),
+                    totalNenAbility(), active(true),
+                    hunters(nullptr), huntersCount(0), huntersCapacity(0) {
+    }
 
-    int getId() const { return squad_id; }
-    int getExpertise() const { return expertise; }
-    int getSize() const { return num_hunters; }
+    ~Squad() {
+        delete[] hunters;
+    }
+
+    int getId() const { return squadId; }
+    int getExperience() const { return experience; }
     int getTotalAura() const { return totalAura; }
     NenAbility getTotalNenAbility() const { return totalNenAbility; }
-    int getFightsAdded() const { return fightsAdded; }
-    void addExpertise(int exp) { expertise+=exp; }
-    void addFightsAdded(int delta) { fightsAdded += delta; }
+    bool isActive() const { return active; }
+    bool isEmpty() const { return huntersCount == 0; }
+    int getSize() const { return huntersCount; }
 
-    bool addHunter(const shared_ptr<Hunter>& h) {
-        if (!h) return false;
-        num_hunters++;
-        totalAura += h->getAura();
-        totalNenAbility += h->getAbility();
-        h->setSquadId(squad_id);
-        return true;
+    void addExperience(int exp) { experience += exp; }
+    void markInactive() { active = false; }
+
+    int addHunter(int hunterIndex, const NenAbility& nen, int aura) {
+        ensureCapacity();
+        hunters[huntersCount] = hunterIndex;
+        totalAura += aura;
+        totalNenAbility += nen;
+        return huntersCount++;
+    }
+
+    int getHunterAt(int position) const {
+        if (position < 0 || position >= huntersCount) {
+            throw std::out_of_range("Invalid hunter position");
+        }
+        return hunters[position];
+    }
+
+    int getLastHunter() const {
+        if (huntersCount == 0) {
+            throw std::out_of_range("Squad is empty");
+        }
+        return hunters[huntersCount - 1];
+    }
+
+    void mergeWith(shared_ptr<Squad> other) {
+        while (huntersCapacity < huntersCount + other->huntersCount) {
+            ensureCapacity();
+        }
+
+        for (int i = 0; i < other->huntersCount; i++) {
+            hunters[huntersCount++] = other->hunters[i];
+        }
+
+        totalAura += other->totalAura;
+        totalNenAbility += other->totalNenAbility;
     }
 };
 
-#endif
+#endif // SQUAD_H

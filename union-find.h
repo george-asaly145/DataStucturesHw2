@@ -81,33 +81,42 @@ public:
     }
 
     int find(int x) {
-        int r = x;
+        if (arr[x].parent == x) {
+            return x;
+        }
+
+        int curr = x;
         NenAbility totalNen;
         int totalFights = 0;
-        while (arr[r].parent != r) {
-            totalNen += arr[r].nenToParent;
-            totalFights += arr[r].fightsToParent;
-            r = arr[r].parent;
+
+        while (arr[curr].parent != curr) {
+            totalNen += arr[curr].nenToParent;
+            totalFights += arr[curr].fightsToParent;
+            curr = arr[curr].parent;
+        }
+        int root = curr;
+
+        curr = x;
+        NenAbility accumulated;
+        int accumulatedFights = 0;
+
+        while (arr[curr].parent != curr) {
+            int nextParent = arr[curr].parent;
+
+            NenAbility oldNen = arr[curr].nenToParent;
+            int oldFights = arr[curr].fightsToParent;
+
+            arr[curr].parent = root;
+            arr[curr].nenToParent = totalNen - accumulated;
+            arr[curr].fightsToParent = totalFights - accumulatedFights;
+
+            accumulated += oldNen;
+            accumulatedFights += oldFights;
+
+            curr = nextParent;
         }
 
-        int v = x;
-        NenAbility accNen;
-        int accFights = 0;
-        while (arr[v].parent != v) {
-            int next = arr[v].parent;
-            NenAbility oldNen = arr[v].nenToParent;
-            int oldFights = arr[v].fightsToParent;
-
-            arr[v].nenToParent = totalNen - accNen;
-            arr[v].fightsToParent = totalFights - accFights;
-            arr[v].parent = r;
-
-            accNen += oldNen;
-            accFights += oldFights;
-            v = next;
-        }
-
-        return r;
+        return root;
     }
 
     bool sameSet(int a, int b) {
@@ -146,9 +155,9 @@ public:
         int ra = find(a);
         int rb = find(b);
         if (ra == rb) return ra;
+        arr[rb].parent = ra;
         arr[rb].nenToParent = bNenOffset;
         arr[rb].fightsToParent = bFightsOffset;
-        arr[rb].parent = ra;
         arr[ra].set_size += arr[rb].set_size;
 
         return ra;
