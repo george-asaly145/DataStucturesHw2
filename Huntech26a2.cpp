@@ -7,7 +7,7 @@ Huntech::Huntech()
     : hunters(), squads_by_aura(), squads_by_id(), hunterIdMap(), squadIdMap() {
 }
 
-Huntech::~Huntech() {}
+Huntech::~Huntech() = default;
 
 StatusType Huntech::add_squad(int squadId) {
     if (squadId <= 0) {
@@ -130,7 +130,7 @@ StatusType Huntech::add_hunter(int hunterId,
 
 output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
  if (squadId1 <= 0 || squadId2 <= 0 || squadId1 == squadId2) {
-        return output_t<int>(StatusType::INVALID_INPUT);
+        return StatusType::INVALID_INPUT;
     }
 
     try {
@@ -138,18 +138,18 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
         shared_ptr<Squad>* squad2Ptr = squadIdMap.findPtr(squadId2);
 
         if (!squad1Ptr || !squad2Ptr) {
-            return output_t<int>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
         shared_ptr<Squad> squad1 = *squad1Ptr;
         shared_ptr<Squad> squad2 = *squad2Ptr;
 
         if (squad1->isEmpty() || squad2->isEmpty()) {
-            return output_t<int>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
-        int aura1 = squad1->getExperience() + squad1->getTotalAura();
-        int aura2 = squad2->getExperience() + squad2->getTotalAura();
+        long long aura1 = squad1->getExperience() + squad1->getTotalAura();
+         long long aura2 = squad2->getExperience() + squad2->getTotalAura();
 
         int result = 0;
         int expGain1 = 0, expGain2 = 0;
@@ -189,22 +189,22 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
             hunters.infoOfRoot(root2).counter += 1;
         }
 
-        return output_t<int>(result);
+        return result;
     } catch (const std::bad_alloc&) {
-        return output_t<int>(StatusType::ALLOCATION_ERROR);
+        return StatusType::ALLOCATION_ERROR;
     }
 }
 
 
 output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
     if (hunterId <= 0) {
-        return output_t<int>(StatusType::INVALID_INPUT);
+        return StatusType::INVALID_INPUT;
     }
 
     try {
         int hunterIndex;
         if (!hunterIdMap.search(hunterId, &hunterIndex)) {
-            return output_t<int>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
         auto off = hunters.getOffsets(hunterIndex);
@@ -213,42 +213,39 @@ output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
             off.fights +
             hunters.infoOfRoot(off.root).counter;
 
-        return output_t<int>(totalFights);
+        return totalFights;
 
 
     } catch (const std::bad_alloc&) {
-        return output_t<int>(StatusType::ALLOCATION_ERROR);
+        return StatusType::ALLOCATION_ERROR;
     }
 }
 
 output_t<int> Huntech::get_squad_experience(int squadId) {
     if (squadId <= 0) {
-        return output_t<int>(StatusType::INVALID_INPUT);
+        return StatusType::INVALID_INPUT;
     }
 
     try {
         shared_ptr<Squad>* squadPtr = squadIdMap.findPtr(squadId);
         if (!squadPtr) {
-            return output_t<int>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
-        return output_t<int>((*squadPtr)->getExperience());
+        return (*squadPtr)->getExperience();
     } catch (const std::bad_alloc&) {
-        return output_t<int>(StatusType::ALLOCATION_ERROR);
+        return StatusType::ALLOCATION_ERROR;
     }
 }
 
 output_t<int> Huntech::get_ith_collective_aura_squad(int i) {
     try {
-        if (squads_by_aura.isEmpty() || i < 1) {
+        if (i < 1 || squads_by_aura.isEmpty() || i > squads_by_aura.getSize()) {
             return output_t<int>(StatusType::FAILURE);
         }
 
-        shared_ptr<Squad>* squadPtr = squads_by_aura.select(i - 1);
-
-        if (!squadPtr) {
-            return output_t<int>(StatusType::FAILURE);
-        }
+        shared_ptr<Squad>* squadPtr = squads_by_aura.select(i - 1); // i=1 => smallest
+        if (!squadPtr) return output_t<int>(StatusType::FAILURE);
 
         return output_t<int>((*squadPtr)->getId());
     } catch (const std::bad_alloc&) {
@@ -256,29 +253,30 @@ output_t<int> Huntech::get_ith_collective_aura_squad(int i) {
     }
 }
 
+
 output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
     if (hunterId <= 0) {
-        return output_t<NenAbility>(StatusType::INVALID_INPUT);
+        return StatusType::INVALID_INPUT;
     }
 
     try {
         int hunterIndex;
         if (!hunterIdMap.search(hunterId, &hunterIndex)) {
-            return output_t<NenAbility>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
         auto off = hunters.getOffsets(hunterIndex);
         shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
 
         if (!squad || !squad->isActive()) {
-            return output_t<NenAbility>(StatusType::FAILURE);
+            return StatusType::FAILURE;
         }
 
         NenAbility partialNen = off.nen + hunters.infoOfElement(hunterIndex).nenAbility;
 
-        return output_t<NenAbility>(partialNen);
+        return partialNen;
     } catch (const std::bad_alloc&) {
-        return output_t<NenAbility>(StatusType::ALLOCATION_ERROR);
+        return StatusType::ALLOCATION_ERROR;
     }
 }
 

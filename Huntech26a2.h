@@ -37,7 +37,7 @@ private:
         shared_ptr<Squad> squad;
         int counter;
         SquadRootInfo() : squad(nullptr), counter(0) {}
-        SquadRootInfo(std::shared_ptr<Squad> s, int c=0) : squad(s), counter(c) {}
+        SquadRootInfo(shared_ptr<Squad> s, int c=0) : squad(s), counter(c) {}
     };
     UnionFind<HunterElemInfo,SquadRootInfo> hunters;
     AVL<AuraKey,shared_ptr<Squad>> squads_by_aura;

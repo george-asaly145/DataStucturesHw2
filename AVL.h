@@ -246,10 +246,21 @@ public:
     int size(Node* n) const {
         return n ? n->subtreeSize : 0;
     }
-    T* select(int i) {
-        if (i < 0 || i >= size(root)) return nullptr;
-        Node* n = selectNode(root, i);
-        return n ? &n->data : nullptr;
+    T* select(int k) {
+        if (!root || k < 0 || k >= size(root)) return nullptr;
+        Node* cur = root;
+        while (cur) {
+            int leftSize = size(cur->left);
+            if (k < leftSize) {
+                cur = cur->left;
+            } else if (k == leftSize) {
+                return &(cur->data);
+            } else {
+                k -= leftSize + 1;
+                cur = cur->right;
+            }
+        }
+        return nullptr;
     }
 
     T* selectReverse(int i) {
@@ -265,6 +276,9 @@ public:
         if (i < leftSize) return selectNode(node->left, i);
         if (i == leftSize) return node;
         return selectNode(node->right, i - leftSize - 1);
+    }
+    int getSize() const {
+        return size(root);
     }
 
 };
