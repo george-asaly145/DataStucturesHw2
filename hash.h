@@ -29,15 +29,22 @@ public:
         delete[] state;
     }
 
-    int h1(int key) const { return key % capacity; }
-    int h2(int key) const { return 1 + (key % (capacity - 1)); }
-    int hash(int key, int i) const { return (h1(key) + i * h2(key)) % capacity; }
+    // Simple hash function with linear probing
+    int hash(int key) const { 
+        return ((key % capacity) + capacity) % capacity; 
+    }
+    
+    // Linear probe: just add 1 each time (always covers all slots)
+    int probe(int idx, int i) const {
+        return (idx + i) % capacity;
+    }
 
     bool placeNoRehash(int key, const T& value) {
         int firstDeleted = -1;
+        int h = hash(key);
 
         for (int i = 0; i < capacity; i++) {
-            int idx = hash(key, i);
+            int idx = probe(h, i);
 
             if (state[idx] == OCCUPIED) {
                 if (keys[idx] == key) return false; // already exists
@@ -49,9 +56,10 @@ public:
                 continue;
             }
 
+            // Found EMPTY slot
             int target = (firstDeleted != -1) ? firstDeleted : idx;
 
-            if (state[target] == EMPTY) used++; // became non-empty
+            if (state[target] == EMPTY) used++;
             state[target] = OCCUPIED;
             keys[target] = key;
             values[target] = value;
@@ -96,15 +104,18 @@ public:
         delete[] oldState;
     }
 
-    void rehashGrow() { rebuild(capacity * 2); }
+    void rehashGrow() { rebuild(capacity * 2 + 1); }  // Keep odd for slightly better distribution
 
     void rehashShrink() {
-        if (capacity > 7) rebuild(capacity / 2);
+        int newCap = capacity / 2;
+        if (newCap < 7) newCap = 7;
+        rebuild(newCap);
     }
 
     bool search(int key, T* outValue = nullptr) const {
+        int h = hash(key);
         for (int i = 0; i < capacity; i++) {
-            int idx = hash(key, i);
+            int idx = probe(h, i);
 
             if (state[idx] == EMPTY) return false;
 
@@ -118,13 +129,13 @@ public:
 
     bool insert(int key, const T& value) {
         if (count * 2 >= capacity) rehashGrow();
-
         return placeNoRehash(key, value);
     }
 
     bool remove(int key) {
+        int h = hash(key);
         for (int i = 0; i < capacity; i++) {
-            int idx = hash(key, i);
+            int idx = probe(h, i);
 
             if (state[idx] == EMPTY) return false;
 
@@ -132,7 +143,7 @@ public:
                 state[idx] = DELETED;
                 count--;
 
-                if (count * 4 <= capacity) rehashShrink();
+                if (count * 4 <= capacity && capacity > 7) rehashShrink();
 
                 return true;
             }
@@ -141,8 +152,9 @@ public:
     }
 
     T* findPtr(int key) {
+        int h = hash(key);
         for (int i = 0; i < capacity; i++) {
-            int idx = hash(key, i);
+            int idx = probe(h, i);
             if (state[idx] == EMPTY) return nullptr;
             if (state[idx] == OCCUPIED && keys[idx] == key) return &values[idx];
         }
@@ -150,8 +162,9 @@ public:
     }
 
     const T* findPtr(int key) const {
+        int h = hash(key);
         for (int i = 0; i < capacity; i++) {
-            int idx = hash(key, i);
+            int idx = probe(h, i);
             if (state[idx] == EMPTY) return nullptr;
             if (state[idx] == OCCUPIED && keys[idx] == key) return &values[idx];
         }
@@ -166,5 +179,4 @@ public:
             }
         }
     }
-
 };
