@@ -35,9 +35,9 @@ private:
     };
     struct SquadRootInfo {
         shared_ptr<Squad> squad;
-        int counter;
-        SquadRootInfo() : squad(nullptr), counter(0) {}
-        SquadRootInfo(shared_ptr<Squad> s, int c=0) : squad(s), counter(c) {}
+        // Note: counter removed - now stored in Squad as fightCount
+        SquadRootInfo() : squad(nullptr) {}
+        SquadRootInfo(shared_ptr<Squad> s) : squad(s) {}
     };
     UnionFind<HunterElemInfo,SquadRootInfo> hunters;
     AVL<AuraKey,shared_ptr<Squad>> squads_by_aura;

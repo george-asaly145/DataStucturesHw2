@@ -11,100 +11,72 @@ class Squad {
     NenAbility totalNenAbility;
     bool active;
 
-    // Dynamic array to store hunter indices in chronological order
-    int* hunters;
+    // Track first and last hunter indices instead of full array
+    int firstHunterIndex;  // -1 if empty
+    int lastHunterIndex;   // -1 if empty
     int huntersCount;
-    int huntersCapacity;
-
-    void ensureCapacity() {
-        if (huntersCount >= huntersCapacity) {
-            int newCapacity = (huntersCapacity == 0) ? 4 : huntersCapacity * 2;
-            int* newHunters = new int[newCapacity];
-
-            for (int i = 0; i < huntersCount; i++) {
-                newHunters[i] = hunters[i];
-            }
-
-            delete[] hunters;
-            hunters = newHunters;
-            huntersCapacity = newCapacity;
-        }
-    }
+    int fightCount;        // For squad_duel - tracks squad's total fights
 
 public:
     Squad(int id) : squadId(id), experience(0), totalAura(0),
                     totalNenAbility(), active(true),
-                    hunters(nullptr), huntersCount(0), huntersCapacity(0) {
+                    firstHunterIndex(-1), lastHunterIndex(-1),
+                    huntersCount(0), fightCount(0) {
     }
 
-    ~Squad() {
-        delete[] hunters;
-    }
+    // No destructor needed - no dynamic allocation
 
+    // Getters
     int getId() const { return squadId; }
     int getExperience() const { return experience; }
-    int getTotalAura() const { return totalAura; }
+    long long getTotalAura() const { return totalAura; }
     NenAbility getTotalNenAbility() const { return totalNenAbility; }
     bool isActive() const { return active; }
     bool isEmpty() const { return huntersCount == 0; }
     int getSize() const { return huntersCount; }
 
+    int getFirstHunterIndex() const { return firstHunterIndex; }
+    int getLastHunterIndex() const { return lastHunterIndex; }
+    int getFightCount() const { return fightCount; }
+
+    // Setters
     void addExperience(int exp) { experience += exp; }
     void markInactive() { active = false; }
+    void incrementFightCount() { fightCount++; }
 
-    int addHunter(int hunterIndex, const NenAbility& nen, int aura) {
-        ensureCapacity();
-        hunters[huntersCount] = hunterIndex;
+    // Add hunter to squad
+    // Returns the position (0-indexed) of the new hunter
+    // Sets *prevLast to the previous last hunter index (-1 if squad was empty)
+    int addHunter(int hunterIndex, const NenAbility& nen, long long aura, int* prevLast) {
+        *prevLast = lastHunterIndex;  // -1 if empty
+
+        if (isEmpty()) {
+            firstHunterIndex = hunterIndex;
+        }
+        lastHunterIndex = hunterIndex;
         totalAura += aura;
         totalNenAbility += nen;
         return huntersCount++;
     }
 
-    int getHunterAt(int position) const {
-        if (position < 0 || position >= huntersCount) {
-            throw std::out_of_range("Invalid hunter position");
-        }
-        return hunters[position];
-    }
-
-    int getLastHunter() const {
-        if (huntersCount == 0) {
-            throw std::out_of_range("Squad is empty");
-        }
-        return hunters[huntersCount - 1];
-    }
-
-    void mergeWith(shared_ptr<Squad> other) {
+    // Absorb another squad's stats and hunters (O(1))
+    // Used in force_join
+    void absorb(Squad* other) {
         if (!other) return;
-
-        int needed = huntersCount + other->huntersCount;
-
-        // grow capacity to at least needed, in O(huntersCount) one-time copy
-        if (huntersCapacity < needed) {
-            int newCapacity = (huntersCapacity == 0) ? 4 : huntersCapacity;
-            while (newCapacity < needed) {
-                newCapacity *= 2;
-            }
-
-            int* newHunters = new int[newCapacity];
-            for (int i = 0; i < huntersCount; i++) {
-                newHunters[i] = hunters[i];
-            }
-
-            delete[] hunters;
-            hunters = newHunters;
-            huntersCapacity = newCapacity;
-        }
-
-        // append other's hunters
-        for (int i = 0; i < other->huntersCount; i++) {
-            hunters[huntersCount++] = other->hunters[i];
-        }
 
         totalAura += other->totalAura;
         totalNenAbility += other->totalNenAbility;
-    }
+        experience += other->experience;
 
+        if (!other->isEmpty()) {
+            if (isEmpty()) {
+                firstHunterIndex = other->firstHunterIndex;
+            }
+            lastHunterIndex = other->lastHunterIndex;
+            huntersCount += other->huntersCount;
+        }
+        // Note: fightCount stays as is - difference is handled via UF offset
+    }
 };
 
 #endif // SQUAD_H
