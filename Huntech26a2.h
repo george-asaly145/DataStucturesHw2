@@ -25,7 +25,7 @@ using namespace std;
 class Huntech {
 private:
     struct AuraKey {
-        long long aura;
+        int aura;
         int squadId;
         bool operator<(const AuraKey& o) const {
             if (aura != o.aura) return aura < o.aura;
@@ -35,7 +35,6 @@ private:
     };
     struct SquadRootInfo {
         shared_ptr<Squad> squad;
-        // Note: counter removed - now stored in Squad as fightCount
         SquadRootInfo() : squad(nullptr) {}
         SquadRootInfo(shared_ptr<Squad> s) : squad(s) {}
     };

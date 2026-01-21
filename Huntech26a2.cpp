@@ -9,13 +9,12 @@ Huntech::Huntech()
 
 Huntech::~Huntech() = default;
 
-// WORST O(log k) - Use AVL for lookup
+// O(log k) worst
 StatusType Huntech::add_squad(int squadId) {
     if (squadId <= 0) {
         return StatusType::INVALID_INPUT;
     }
 
-    // Use AVL for WORST-CASE O(log k) lookup
     if (squads_by_id.find(squadId) != nullptr) {
         return StatusType::FAILURE;
     }
@@ -23,13 +22,9 @@ StatusType Huntech::add_squad(int squadId) {
     try {
         shared_ptr<Squad> newSquad = make_shared<Squad>(squadId);
 
-        // Insert into AVL trees
         squads_by_id.insert(squadId, newSquad);
-
         AuraKey auraKey = {0, squadId};
         squads_by_aura.insert(auraKey, newSquad);
-
-        // Keep hash for amortized functions
         squadIdMap.insert(squadId, newSquad);
 
         return StatusType::SUCCESS;
@@ -38,14 +33,13 @@ StatusType Huntech::add_squad(int squadId) {
     }
 }
 
-// WORST O(log k) - Use AVL for lookup
+// O(log k) worst
 StatusType Huntech::remove_squad(int squadId) {
     if (squadId <= 0) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        // Use AVL for WORST-CASE O(log k) lookup
         shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
         if (!squadPtr) {
             return StatusType::FAILURE;
@@ -67,7 +61,7 @@ StatusType Huntech::remove_squad(int squadId) {
     }
 }
 
-// AMORTIZED O(log k) - Hash lookup is fine
+// O(log k) amortized
 StatusType Huntech::add_hunter(int hunterId,
                                int squadId,
                                const NenAbility &nenType,
@@ -84,7 +78,6 @@ StatusType Huntech::add_hunter(int hunterId,
             return StatusType::FAILURE;
         }
 
-        // Hash lookup OK for amortized
         shared_ptr<Squad>* squadPtr = squadIdMap.findPtr(squadId);
         if (!squadPtr) {
             return StatusType::FAILURE;
@@ -98,20 +91,14 @@ StatusType Huntech::add_hunter(int hunterId,
         HunterElemInfo hunterInfo(hunterId, nenType, aura, fightsHad);
         int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad));
 
-        // Add hunter to squad - get previous last hunter
         int prevLast;
-        int positionInSquad = squad->addHunter(hunterIndex, nenType, aura, &prevLast);
+        squad->addHunter(hunterIndex, nenType, aura, &prevLast);
 
-        // If not the first hunter, unite with previous
         if (prevLast >= 0) {
             auto offsets = hunters.getOffsets(prevLast);
             NenAbility prevAccumulatedNen =
                 offsets.nen + hunters.infoOfElement(prevLast).nenAbility;
-
-            // Fights offset: new hunter starts with current squad's fight count
-            // So they don't get credit for fights before they joined
             int fightsOffset = -squad->getFightCount();
-
             hunters.unite(prevLast, hunterIndex, prevAccumulatedNen, fightsOffset);
         }
 
@@ -126,14 +113,13 @@ StatusType Huntech::add_hunter(int hunterId,
     }
 }
 
-// WORST O(log k) - Use AVL for lookup, NO Union-Find operations!
+// O(log k) worst
 output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
     if (squadId1 <= 0 || squadId2 <= 0 || squadId1 == squadId2) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        // Use AVL for WORST-CASE O(log k)
         shared_ptr<Squad>* squad1Ptr = squads_by_id.find(squadId1);
         shared_ptr<Squad>* squad2Ptr = squads_by_id.find(squadId2);
 
@@ -148,8 +134,8 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
             return StatusType::FAILURE;
         }
 
-        long long aura1 = squad1->getExperience() + squad1->getTotalAura();
-        long long aura2 = squad2->getExperience() + squad2->getTotalAura();
+        int aura1 = squad1->getExperience() + squad1->getTotalAura();
+        int aura2 = squad2->getExperience() + squad2->getTotalAura();
 
         int result = 0;
         int expGain1 = 0, expGain2 = 0;
@@ -179,9 +165,6 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
 
         squad1->addExperience(expGain1);
         squad2->addExperience(expGain2);
-
-        // Increment fight count directly in Squad - O(1)!
-        // No Union-Find operations needed for WORST O(log k)
         squad1->incrementFightCount();
         squad2->incrementFightCount();
 
@@ -191,7 +174,7 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
     }
 }
 
-// AMORTIZED O(log* n)
+// O(log* n) amortized
 output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
     if (hunterId <= 0) {
         return StatusType::INVALID_INPUT;
@@ -203,10 +186,9 @@ output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
             return StatusType::FAILURE;
         }
 
-        auto off = hunters.getOffsets(hunterIndex);  // O(log* n) amortized
+        auto off = hunters.getOffsets(hunterIndex);
         shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
 
-        // Use Squad's fightCount instead of UF counter
         int totalFights =
             hunters.infoOfElement(hunterIndex).initialFights +
             off.fights +
@@ -218,14 +200,13 @@ output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
     }
 }
 
-// WORST O(log k) - Use AVL for lookup
+// O(log k) worst
 output_t<int> Huntech::get_squad_experience(int squadId) {
     if (squadId <= 0) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        // Use AVL for WORST-CASE O(log k)
         shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
         if (!squadPtr) {
             return StatusType::FAILURE;
@@ -237,7 +218,7 @@ output_t<int> Huntech::get_squad_experience(int squadId) {
     }
 }
 
-// WORST O(log k) - Already uses AVL
+// O(log k) worst
 output_t<int> Huntech::get_ith_collective_aura_squad(int i) {
     try {
         if (i < 1 || squads_by_aura.isEmpty() || i > squads_by_aura.getSize()) {
@@ -253,7 +234,7 @@ output_t<int> Huntech::get_ith_collective_aura_squad(int i) {
     }
 }
 
-// AMORTIZED O(log* n)
+// O(log* n) amortized
 output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
     if (hunterId <= 0) {
         return StatusType::INVALID_INPUT;
@@ -265,14 +246,13 @@ output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
             return StatusType::FAILURE;
         }
 
-        auto off = hunters.getOffsets(hunterIndex);  // O(log* n) amortized
+        auto off = hunters.getOffsets(hunterIndex);
         shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
 
         if (!squad || !squad->isActive()) {
             return StatusType::FAILURE;
         }
 
-        // Partial nen = offset to root + hunter's own nen
         NenAbility partialNen = off.nen + hunters.infoOfElement(hunterIndex).nenAbility;
 
         return partialNen;
@@ -281,7 +261,7 @@ output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
     }
 }
 
-// AMORTIZED O(log* n + log k)
+// O(log* n + log k) amortized
 StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
     if (forcingSquadId <= 0 || forcedSquadId <= 0 ||
         forcingSquadId == forcedSquadId) {
@@ -289,7 +269,6 @@ StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
     }
 
     try {
-        // Hash lookup OK for amortized
         shared_ptr<Squad>* forcingPtr = squadIdMap.findPtr(forcingSquadId);
         shared_ptr<Squad>* forcedPtr = squadIdMap.findPtr(forcedSquadId);
 
@@ -304,9 +283,9 @@ StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
             return StatusType::FAILURE;
         }
 
-        long long forcingPower = forcing->getExperience() + forcing->getTotalAura() +
+        int forcingPower = forcing->getExperience() + forcing->getTotalAura() +
                           forcing->getTotalNenAbility().getEffectiveNenAbility();
-        long long forcedPower = forced->getExperience() + forced->getTotalAura() +
+        int forcedPower = forced->getExperience() + forced->getTotalAura() +
                          forced->getTotalNenAbility().getEffectiveNenAbility();
 
         if (forcingPower <= forcedPower) {
@@ -325,19 +304,13 @@ StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
             auto forcingOffsets = hunters.getOffsets(lastForcingIndex);
             NenAbility forcingTotalNen = forcingOffsets.nen +
                                         hunters.infoOfElement(lastForcingIndex).nenAbility;
-
-            // Use Squad's fightCount instead of UF counter
             int fightsOffset = forced->getFightCount() - forcing->getFightCount();
 
             hunters.unite(lastForcingIndex, firstForcedIndex, forcingTotalNen, fightsOffset);
-
             int newRoot = hunters.find(lastForcingIndex);
             hunters.infoOfRoot(newRoot).squad = forcing;
-
-            // Absorb squad stats - O(1)
             forcing->absorb(forced.get());
         } else {
-            // If forced is empty, just add experience
             forcing->addExperience(forced->getExperience());
         }
 

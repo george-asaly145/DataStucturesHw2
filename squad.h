@@ -7,15 +7,14 @@
 class Squad {
     int squadId;
     int experience;
-    long long totalAura;
+    int totalAura;
     NenAbility totalNenAbility;
     bool active;
 
-    // Track first and last hunter indices instead of full array
-    int firstHunterIndex;  // -1 if empty
-    int lastHunterIndex;   // -1 if empty
+    int firstHunterIndex;
+    int lastHunterIndex;
     int huntersCount;
-    int fightCount;        // For squad_duel - tracks squad's total fights
+    int fightCount;
 
 public:
     Squad(int id) : squadId(id), experience(0), totalAura(0),
@@ -24,12 +23,10 @@ public:
                     huntersCount(0), fightCount(0) {
     }
 
-    // No destructor needed - no dynamic allocation
-
     // Getters
     int getId() const { return squadId; }
     int getExperience() const { return experience; }
-    long long getTotalAura() const { return totalAura; }
+    int getTotalAura() const { return totalAura; }
     NenAbility getTotalNenAbility() const { return totalNenAbility; }
     bool isActive() const { return active; }
     bool isEmpty() const { return huntersCount == 0; }
@@ -44,11 +41,8 @@ public:
     void markInactive() { active = false; }
     void incrementFightCount() { fightCount++; }
 
-    // Add hunter to squad
-    // Returns the position (0-indexed) of the new hunter
-    // Sets *prevLast to the previous last hunter index (-1 if squad was empty)
-    int addHunter(int hunterIndex, const NenAbility& nen, long long aura, int* prevLast) {
-        *prevLast = lastHunterIndex;  // -1 if empty
+    int addHunter(int hunterIndex, const NenAbility& nen, int aura, int* prevLast) {
+        *prevLast = lastHunterIndex;
 
         if (isEmpty()) {
             firstHunterIndex = hunterIndex;
@@ -59,8 +53,6 @@ public:
         return huntersCount++;
     }
 
-    // Absorb another squad's stats and hunters (O(1))
-    // Used in force_join
     void absorb(Squad* other) {
         if (!other) return;
 
@@ -75,7 +67,6 @@ public:
             lastHunterIndex = other->lastHunterIndex;
             huntersCount += other->huntersCount;
         }
-        // Note: fightCount stays as is - difference is handled via UF offset
     }
 };
 

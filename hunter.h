@@ -41,7 +41,7 @@
 struct HunterElemInfo {
     int hunterId;
     NenAbility nenAbility;
-    long long aura;
+    int aura;
     int initialFights;  // Fights the hunter had when joining
 
     HunterElemInfo() : hunterId(-1), nenAbility(), aura(0), initialFights(0) {}

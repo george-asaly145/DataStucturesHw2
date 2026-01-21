@@ -16,9 +16,6 @@ class UnionFind {
 
         NenAbility nenToParent;
         int fightsToParent;
-
-        // Adjustment at root - only meaningful when this cell is a root
-        // Used to handle union-by-size flips correctly
         NenAbility nenAdjustment;
         int fightsAdjustment;
 
@@ -90,13 +87,11 @@ public:
         return n++;
     }
 
-    // Path compression - does NOT include root's adjustment in the offsets
     int find(int x) {
         if (arr[x].parent == x) {
             return x;
         }
 
-        // First pass: calculate total offset to root (NOT including root's adjustment)
         int curr = x;
         NenAbility totalNen;
         int totalFights = 0;
@@ -108,7 +103,6 @@ public:
         }
         int root = curr;
 
-        // Second pass: path compression
         curr = x;
         NenAbility accumulated;
         int accumulatedFights = 0;
@@ -142,23 +136,18 @@ public:
         int fights;
     };
 
-    // Returns offsets INCLUDING root's adjustment
     Offsets getOffsets(int x) {
         int r = find(x);
-
         NenAbility nen;
         int fights;
 
         if (x == r) {
-            // x is the root - return just the adjustment
             nen = arr[r].nenAdjustment;
             fights = arr[r].fightsAdjustment;
         } else {
-            // x is not root - add offset to root + root's adjustment
             nen = arr[x].nenToParent + arr[r].nenAdjustment;
             fights = arr[x].fightsToParent + arr[r].fightsAdjustment;
         }
-
         return {r, nen, fights};
     }
 
