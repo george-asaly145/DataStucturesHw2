@@ -165,51 +165,30 @@ public:
         return arr[r].root_info;
     }
 
-    // Union-by-size with correct offset handling for flips
-    // bNenOffset: the nen offset to add to b's tree (forcing squad's total nen)
-    // bFightsOffset: the fights offset to add to b's tree
     int unite(int a, int b, const NenAbility& bNenOffset, int bFightsOffset) {
         int ra = find(a);
         int rb = find(b);
         if (ra == rb) return ra;
 
-        // Get current adjustments at both roots
         NenAbility adjA = arr[ra].nenAdjustment;
         NenAbility adjB = arr[rb].nenAdjustment;
         int fAdjA = arr[ra].fightsAdjustment;
         int fAdjB = arr[rb].fightsAdjustment;
 
         if (arr[ra].set_size >= arr[rb].set_size) {
-            // No flip: rb becomes child of ra
             arr[rb].parent = ra;
 
-            // Calculate offset for rb so that b's hunters get correct values
-            // Before: b hunter's offset = offset(h→rb) + adjB
-            // After:  b hunter's offset = offset(h→rb) + offset(rb→ra) + adjA
-            // We want: offset(h→rb) + adjB + bNenOffset = offset(h→rb) + offset(rb→ra) + adjA
-            // So: offset(rb→ra) = adjB + bNenOffset - adjA
             arr[rb].nenToParent = adjB + bNenOffset - adjA;
             arr[rb].fightsToParent = fAdjB + bFightsOffset - fAdjA;
 
             arr[ra].set_size += arr[rb].set_size;
-            // ra's adjustment stays the same
             return ra;
         } else {
-            // Flip: ra becomes child of rb (because rb's tree is larger)
             arr[ra].parent = rb;
 
-            // Update rb's adjustment so b's hunters get bNenOffset added
-            // Before: b hunter's offset = offset(h→rb) + adjB
-            // After:  b hunter's offset = offset(h→rb) + new_adjB
-            // We want: new_adjB = adjB + bNenOffset
             arr[rb].nenAdjustment = adjB + bNenOffset;
             arr[rb].fightsAdjustment = fAdjB + bFightsOffset;
 
-            // Calculate offset for ra so a's hunters keep original values
-            // Before: a hunter's offset = offset(h→ra) + adjA
-            // After:  a hunter's offset = offset(h→ra) + offset(ra→rb) + new_adjB
-            // We want these equal: adjA = offset(ra→rb) + (adjB + bNenOffset)
-            // So: offset(ra→rb) = adjA - adjB - bNenOffset
             arr[ra].nenToParent = adjA - adjB - bNenOffset;
             arr[ra].fightsToParent = fAdjA - fAdjB - bFightsOffset;
 

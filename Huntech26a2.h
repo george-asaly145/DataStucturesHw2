@@ -38,11 +38,11 @@ private:
         SquadRootInfo() : squad(nullptr) {}
         SquadRootInfo(shared_ptr<Squad> s) : squad(s) {}
     };
-    UnionFind<HunterElemInfo,SquadRootInfo> hunters;
+    UnionFind<shared_ptr<HunterElemInfo>,SquadRootInfo> hunters;
     AVL<AuraKey,shared_ptr<Squad>> squads_by_aura;
     AVL<int,shared_ptr<Squad>> squads_by_id;
-    HashTable<int> hunterIdMap;
-    HashTable<shared_ptr<Squad>> squadIdMap;
+    HashTable<shared_ptr<HunterElemInfo>> hunterIdMap;
+
 
 public:
     // <DO-NOT-MODIFY> {

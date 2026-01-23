@@ -1,31 +1,22 @@
-// You can edit anything you want in this file.
-// However, you need to implement all public Huntech functions, which are provided below as a template.
-
 #include "Huntech26a2.h"
 
 Huntech::Huntech()
-    : hunters(), squads_by_aura(), squads_by_id(), hunterIdMap(), squadIdMap() {
-}
+    : hunters(), squads_by_aura(), squads_by_id(), hunterIdMap() {}
 
 Huntech::~Huntech() = default;
 
-// O(log k) worst
 StatusType Huntech::add_squad(int squadId) {
-    if (squadId <= 0) {
-        return StatusType::INVALID_INPUT;
-    }
-
-    if (squads_by_id.find(squadId) != nullptr) {
-        return StatusType::FAILURE;
-    }
+    if (squadId <= 0) return StatusType::INVALID_INPUT;
+    if (squads_by_id.find(squadId) != nullptr) return StatusType::FAILURE;
 
     try {
         shared_ptr<Squad> newSquad = make_shared<Squad>(squadId);
 
         squads_by_id.insert(squadId, newSquad);
-        AuraKey auraKey = {0, squadId};
+
+        AuraKey auraKey = { newSquad->getTotalAura(), squadId };
         squads_by_aura.insert(auraKey, newSquad);
-        squadIdMap.insert(squadId, newSquad);
+
 
         return StatusType::SUCCESS;
     } catch (const std::bad_alloc&) {
@@ -33,78 +24,78 @@ StatusType Huntech::add_squad(int squadId) {
     }
 }
 
-// O(log k) worst
 StatusType Huntech::remove_squad(int squadId) {
-    if (squadId <= 0) {
-        return StatusType::INVALID_INPUT;
-    }
+    if (squadId <= 0) return StatusType::INVALID_INPUT;
 
     try {
         shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
-        if (!squadPtr) {
-            return StatusType::FAILURE;
-        }
+        if (!squadPtr) return StatusType::FAILURE;
 
         shared_ptr<Squad> squad = *squadPtr;
 
-        AuraKey oldAuraKey = {squad->getTotalAura(), squadId};
+        AuraKey oldAuraKey = { squad->getTotalAura(), squadId };
         squads_by_aura.remove(oldAuraKey);
 
         squads_by_id.remove(squadId);
-        squadIdMap.remove(squadId);
 
         squad->markInactive();
-
         return StatusType::SUCCESS;
     } catch (const std::bad_alloc&) {
         return StatusType::ALLOCATION_ERROR;
     }
 }
 
-// O(log k) amortized
 StatusType Huntech::add_hunter(int hunterId,
                                int squadId,
                                const NenAbility &nenType,
                                int aura,
                                int fightsHad)
 {
-    if (hunterId <= 0 || squadId <= 0 || !nenType.isValid() ||
-        aura < 0 || fightsHad < 0) {
+    if (hunterId <= 0 || squadId <= 0 || aura < 0 || fightsHad < 0) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        if (hunterIdMap.search(hunterId)) {
-            return StatusType::FAILURE;
-        }
+        // hunter already exists?
+        if (hunterIdMap.search(hunterId)) return StatusType::FAILURE;
 
-        shared_ptr<Squad>* squadPtr = squadIdMap.findPtr(squadId);
-        if (!squadPtr) {
-            return StatusType::FAILURE;
-        }
-
+        // squad must exist
+        shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
+        if (!squadPtr) return StatusType::FAILURE;
         shared_ptr<Squad> squad = *squadPtr;
 
-        AuraKey oldAuraKey = {squad->getTotalAura(), squadId};
+        // update squads_by_aura (remove old key before changing totalAura)
+        AuraKey oldAuraKey = { squad->getTotalAura(), squadId };
         squads_by_aura.remove(oldAuraKey);
 
-        HunterElemInfo hunterInfo(hunterId, nenType, aura, fightsHad);
-        int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad));
+        // create hunter info object (shared_ptr)
+        shared_ptr<HunterElemInfo> hunterInfo =
+            make_shared<HunterElemInfo>(hunterId, nenType, aura, fightsHad);
 
-        int prevLast;
+        // make UF set (UF stores shared_ptr<HunterElemInfo>)
+        int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad));
+        hunterInfo->uf_index = hunterIndex;
+
+        // add to squad
+        int prevLast = -1;
         squad->addHunter(hunterIndex, nenType, aura, &prevLast);
 
+        // chain logic (your original intent)
         if (prevLast >= 0) {
             auto offsets = hunters.getOffsets(prevLast);
             NenAbility prevAccumulatedNen =
-                offsets.nen + hunters.infoOfElement(prevLast).nenAbility;
+                offsets.nen + hunters.infoOfElement(prevLast)->nenAbility;
+
             int fightsOffset = -squad->getFightCount();
+
             hunters.unite(prevLast, hunterIndex, prevAccumulatedNen, fightsOffset);
         }
 
-        hunterIdMap.insert(hunterId, hunterIndex);
+        // store hunter by id
+        hunterIdMap.insert(hunterId, hunterInfo);
 
-        AuraKey newAuraKey = {squad->getTotalAura(), squadId};
+        // reinsert updated aura key
+        AuraKey newAuraKey = { squad->getTotalAura(), squadId };
         squads_by_aura.insert(newAuraKey, squad);
 
         return StatusType::SUCCESS;
@@ -113,7 +104,6 @@ StatusType Huntech::add_hunter(int hunterId,
     }
 }
 
-// O(log k) worst
 output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
     if (squadId1 <= 0 || squadId2 <= 0 || squadId1 == squadId2) {
         return StatusType::INVALID_INPUT;
@@ -122,17 +112,12 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
     try {
         shared_ptr<Squad>* squad1Ptr = squads_by_id.find(squadId1);
         shared_ptr<Squad>* squad2Ptr = squads_by_id.find(squadId2);
-
-        if (!squad1Ptr || !squad2Ptr) {
-            return StatusType::FAILURE;
-        }
+        if (!squad1Ptr || !squad2Ptr) return StatusType::FAILURE;
 
         shared_ptr<Squad> squad1 = *squad1Ptr;
         shared_ptr<Squad> squad2 = *squad2Ptr;
 
-        if (squad1->isEmpty() || squad2->isEmpty()) {
-            return StatusType::FAILURE;
-        }
+        if (squad1->isEmpty() || squad2->isEmpty()) return StatusType::FAILURE;
 
         int aura1 = squad1->getExperience() + squad1->getTotalAura();
         int aura2 = squad2->getExperience() + squad2->getTotalAura();
@@ -141,26 +126,16 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
         int expGain1 = 0, expGain2 = 0;
 
         if (aura1 > aura2) {
-            result = 1;
-            expGain1 = 3;
+            result = 1; expGain1 = 3;
         } else if (aura2 > aura1) {
-            result = 3;
-            expGain2 = 3;
+            result = 3; expGain2 = 3;
         } else {
             NenAbility nen1 = squad1->getTotalNenAbility();
             NenAbility nen2 = squad2->getTotalNenAbility();
 
-            if (nen1 > nen2) {
-                result = 2;
-                expGain1 = 3;
-            } else if (nen2 > nen1) {
-                result = 4;
-                expGain2 = 3;
-            } else {
-                result = 0;
-                expGain1 = 1;
-                expGain2 = 1;
-            }
+            if (nen1 > nen2) { result = 2; expGain1 = 3; }
+            else if (nen2 > nen1) { result = 4; expGain2 = 3; }
+            else { result = 0; expGain1 = 1; expGain2 = 1; }
         }
 
         squad1->addExperience(expGain1);
@@ -174,23 +149,20 @@ output_t<int> Huntech::squad_duel(int squadId1, int squadId2) {
     }
 }
 
-// O(log* n) amortized
 output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
-    if (hunterId <= 0) {
-        return StatusType::INVALID_INPUT;
-    }
+    if (hunterId <= 0) return StatusType::INVALID_INPUT;
 
     try {
-        int hunterIndex;
-        if (!hunterIdMap.search(hunterId, &hunterIndex)) {
-            return StatusType::FAILURE;
-        }
+        shared_ptr<HunterElemInfo> hunterInfo;
+        if (!hunterIdMap.search(hunterId, &hunterInfo)) return StatusType::FAILURE;
 
-        auto off = hunters.getOffsets(hunterIndex);
+        int idx = hunterInfo->uf_index;
+
+        auto off = hunters.getOffsets(idx);
         shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
 
         int totalFights =
-            hunters.infoOfElement(hunterIndex).initialFights +
+            hunterInfo->initialFights +
             off.fights +
             squad->getFightCount();
 
@@ -200,100 +172,80 @@ output_t<int> Huntech::get_hunter_fights_number(int hunterId) {
     }
 }
 
-// O(log k) worst
 output_t<int> Huntech::get_squad_experience(int squadId) {
-    if (squadId <= 0) {
-        return StatusType::INVALID_INPUT;
-    }
+    if (squadId <= 0) return StatusType::INVALID_INPUT;
 
     try {
         shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
-        if (!squadPtr) {
-            return StatusType::FAILURE;
-        }
-
+        if (!squadPtr) return StatusType::FAILURE;
         return (*squadPtr)->getExperience();
     } catch (const std::bad_alloc&) {
         return StatusType::ALLOCATION_ERROR;
     }
 }
 
-// O(log k) worst
 output_t<int> Huntech::get_ith_collective_aura_squad(int i) {
     try {
         if (i < 1 || squads_by_aura.isEmpty() || i > squads_by_aura.getSize()) {
-            return output_t<int>(StatusType::FAILURE);
-        }
-
-        shared_ptr<Squad>* squadPtr = squads_by_aura.select(i - 1); // i=1 => smallest
-        if (!squadPtr) return output_t<int>(StatusType::FAILURE);
-
-        return output_t<int>((*squadPtr)->getId());
-    } catch (const std::bad_alloc&) {
-        return output_t<int>(StatusType::ALLOCATION_ERROR);
-    }
-}
-
-// O(log* n) amortized
-output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
-    if (hunterId <= 0) {
-        return StatusType::INVALID_INPUT;
-    }
-
-    try {
-        int hunterIndex;
-        if (!hunterIdMap.search(hunterId, &hunterIndex)) {
             return StatusType::FAILURE;
         }
 
-        auto off = hunters.getOffsets(hunterIndex);
-        shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
+        shared_ptr<Squad>* squadPtr = squads_by_aura.select(i - 1);
+        if (!squadPtr) return StatusType::FAILURE;
 
-        if (!squad || !squad->isActive()) {
-            return StatusType::FAILURE;
-        }
-
-        NenAbility partialNen = off.nen + hunters.infoOfElement(hunterIndex).nenAbility;
-
-        return partialNen;
+        return (*squadPtr)->getId();
     } catch (const std::bad_alloc&) {
         return StatusType::ALLOCATION_ERROR;
     }
 }
 
-// O(log* n + log k) amortized
+output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
+    if (hunterId <= 0) return StatusType::INVALID_INPUT;
+
+    try {
+        shared_ptr<HunterElemInfo> hunterInfo;
+        if (!hunterIdMap.search(hunterId, &hunterInfo)) return StatusType::FAILURE;
+
+        int idx = hunterInfo->uf_index;
+        auto off = hunters.getOffsets(idx);
+
+        shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
+        if (!squad || !squad->isActive()) {  
+            return StatusType::FAILURE;
+        }
+
+        NenAbility partialNen = off.nen + hunterInfo->nenAbility;
+        return partialNen;
+    } catch (const std::bad_alloc&) {
+        return StatusType::ALLOCATION_ERROR;
+    }
+
+}
+
 StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
-    if (forcingSquadId <= 0 || forcedSquadId <= 0 ||
-        forcingSquadId == forcedSquadId) {
+    if (forcingSquadId <= 0 || forcedSquadId <= 0 || forcingSquadId == forcedSquadId) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        shared_ptr<Squad>* forcingPtr = squadIdMap.findPtr(forcingSquadId);
-        shared_ptr<Squad>* forcedPtr = squadIdMap.findPtr(forcedSquadId);
-
-        if (!forcingPtr || !forcedPtr) {
-            return StatusType::FAILURE;
-        }
+        shared_ptr<Squad>* forcingPtr = squads_by_id.find(forcingSquadId);
+        shared_ptr<Squad>* forcedPtr  = squads_by_id.find(forcedSquadId);
+        if (!forcingPtr || !forcedPtr) return StatusType::FAILURE;
 
         shared_ptr<Squad> forcing = *forcingPtr;
-        shared_ptr<Squad> forced = *forcedPtr;
+        shared_ptr<Squad> forced  = *forcedPtr;
 
-        if (forcing->isEmpty()) {
-            return StatusType::FAILURE;
-        }
+        if (forcing->isEmpty()) return StatusType::FAILURE;
 
         int forcingPower = forcing->getExperience() + forcing->getTotalAura() +
-                          forcing->getTotalNenAbility().getEffectiveNenAbility();
-        int forcedPower = forced->getExperience() + forced->getTotalAura() +
-                         forced->getTotalNenAbility().getEffectiveNenAbility();
+                           forcing->getTotalNenAbility().getEffectiveNenAbility();
+        int forcedPower  = forced->getExperience() + forced->getTotalAura() +
+                           forced->getTotalNenAbility().getEffectiveNenAbility();
 
-        if (forcingPower <= forcedPower) {
-            return StatusType::FAILURE;
-        }
+        if (forcingPower <= forcedPower) return StatusType::FAILURE;
 
-        AuraKey forcingAuraKey = {forcing->getTotalAura(), forcingSquadId};
-        AuraKey forcedAuraKey = {forced->getTotalAura(), forcedSquadId};
+        AuraKey forcingAuraKey = { forcing->getTotalAura(), forcingSquadId };
+        AuraKey forcedAuraKey  = { forced->getTotalAura(),  forcedSquadId };
         squads_by_aura.remove(forcingAuraKey);
         squads_by_aura.remove(forcedAuraKey);
 
@@ -302,24 +254,25 @@ StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
             int firstForcedIndex = forced->getFirstHunterIndex();
 
             auto forcingOffsets = hunters.getOffsets(lastForcingIndex);
-            NenAbility forcingTotalNen = forcingOffsets.nen +
-                                        hunters.infoOfElement(lastForcingIndex).nenAbility;
+            NenAbility forcingTotalNen =
+                forcingOffsets.nen + hunters.infoOfElement(lastForcingIndex)->nenAbility;
+
             int fightsOffset = forced->getFightCount() - forcing->getFightCount();
 
             hunters.unite(lastForcingIndex, firstForcedIndex, forcingTotalNen, fightsOffset);
+
             int newRoot = hunters.find(lastForcingIndex);
             hunters.infoOfRoot(newRoot).squad = forcing;
+
             forcing->absorb(forced.get());
         } else {
             forcing->addExperience(forced->getExperience());
         }
 
         squads_by_id.remove(forcedSquadId);
-        squadIdMap.remove(forcedSquadId);
-
         forced->markInactive();
 
-        AuraKey newAuraKey = {forcing->getTotalAura(), forcingSquadId};
+        AuraKey newAuraKey = { forcing->getTotalAura(), forcingSquadId };
         squads_by_aura.insert(newAuraKey, forcing);
 
         return StatusType::SUCCESS;

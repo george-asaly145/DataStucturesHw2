@@ -23,7 +23,6 @@ public:
                     huntersCount(0), fightCount(0) {
     }
 
-    // Getters
     int getId() const { return squadId; }
     int getExperience() const { return experience; }
     int getTotalAura() const { return totalAura; }
@@ -36,7 +35,6 @@ public:
     int getLastHunterIndex() const { return lastHunterIndex; }
     int getFightCount() const { return fightCount; }
 
-    // Setters
     void addExperience(int exp) { experience += exp; }
     void markInactive() { active = false; }
     void incrementFightCount() { fightCount++; }

@@ -29,12 +29,10 @@ public:
         delete[] state;
     }
 
-    // Simple hash function with linear probing
-    int hash(int key) const { 
+    int hash(int key) const {
         return ((key % capacity) + capacity) % capacity; 
     }
     
-    // Linear probe: just add 1 each time (always covers all slots)
     int probe(int idx, int i) const {
         return (idx + i) % capacity;
     }
@@ -56,7 +54,6 @@ public:
                 continue;
             }
 
-            // Found EMPTY slot
             int target = (firstDeleted != -1) ? firstDeleted : idx;
 
             if (state[target] == EMPTY) used++;
