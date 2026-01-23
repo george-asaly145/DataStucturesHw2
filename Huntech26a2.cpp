@@ -51,36 +51,29 @@ StatusType Huntech::add_hunter(int hunterId,
                                int aura,
                                int fightsHad)
 {
-    if (hunterId <= 0 || squadId <= 0 || aura < 0 || fightsHad < 0) {
+    if (hunterId <= 0 || squadId <= 0 || aura < 0 || fightsHad < 0 || !nenType.isValid()) {
         return StatusType::INVALID_INPUT;
     }
 
     try {
-        // hunter already exists?
         if (hunterIdMap.search(hunterId)) return StatusType::FAILURE;
 
-        // squad must exist
         shared_ptr<Squad>* squadPtr = squads_by_id.find(squadId);
         if (!squadPtr) return StatusType::FAILURE;
         shared_ptr<Squad> squad = *squadPtr;
 
-        // update squads_by_aura (remove old key before changing totalAura)
         AuraKey oldAuraKey = { squad->getTotalAura(), squadId };
         squads_by_aura.remove(oldAuraKey);
 
-        // create hunter info object (shared_ptr)
         shared_ptr<HunterElemInfo> hunterInfo =
             make_shared<HunterElemInfo>(hunterId, nenType, aura, fightsHad);
 
-        // make UF set (UF stores shared_ptr<HunterElemInfo>)
         int hunterIndex = hunters.makeSet(hunterInfo, SquadRootInfo(squad));
         hunterInfo->uf_index = hunterIndex;
 
-        // add to squad
         int prevLast = -1;
         squad->addHunter(hunterIndex, nenType, aura, &prevLast);
 
-        // chain logic (your original intent)
         if (prevLast >= 0) {
             auto offsets = hunters.getOffsets(prevLast);
             NenAbility prevAccumulatedNen =
@@ -91,10 +84,8 @@ StatusType Huntech::add_hunter(int hunterId,
             hunters.unite(prevLast, hunterIndex, prevAccumulatedNen, fightsOffset);
         }
 
-        // store hunter by id
         hunterIdMap.insert(hunterId, hunterInfo);
 
-        // reinsert updated aura key
         AuraKey newAuraKey = { squad->getTotalAura(), squadId };
         squads_by_aura.insert(newAuraKey, squad);
 
@@ -210,7 +201,7 @@ output_t<NenAbility> Huntech::get_partial_nen_ability(int hunterId) {
         auto off = hunters.getOffsets(idx);
 
         shared_ptr<Squad> squad = hunters.infoOfRoot(off.root).squad;
-        if (!squad || !squad->isActive()) {  
+        if (!squad || !squad->isActive()) {
             return StatusType::FAILURE;
         }
 

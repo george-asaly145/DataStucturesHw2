@@ -4,12 +4,11 @@
 
 #include "wet2util.h"
 
-// This is the ElemInfo stored in UnionFind for each hunter
 struct HunterElemInfo {
     int hunterId;
     NenAbility nenAbility;
     int aura;
-    int initialFights;  // Fights the hunter had when joining
+    int initialFights;
     int uf_index;
     HunterElemInfo() : hunterId(-1), nenAbility(), aura(0), initialFights(0) {}
 
