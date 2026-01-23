@@ -151,6 +151,25 @@ public:
         return {r, nen, fights};
     }
 
+    Offsets getRootAdjustment(int root) {
+        return {root, arr[root].nenAdjustment, arr[root].fightsAdjustment};
+    }
+
+    Offsets getOffsets_add_hunter(int knownRoot, const NenAbility& prevNen, int prevFights) {
+        NenAbility nen = prevNen + arr[knownRoot].nenAdjustment;
+        int fights = prevFights + arr[knownRoot].fightsAdjustment;
+        return {knownRoot, nen, fights};
+    }
+
+    void setParentChain(int b, int parentNode, int rootOfSet,
+                        const NenAbility& desiredNenPrefix, int desiredFightsPrefix,
+                        const NenAbility& parentNenPrefix, int parentFightsPrefix) {
+        arr[b].parent = parentNode;
+        arr[b].nenToParent = desiredNenPrefix - parentNenPrefix;
+        arr[b].fightsToParent = desiredFightsPrefix - parentFightsPrefix;
+        arr[rootOfSet].set_size += arr[b].set_size;
+    }
+
     int setSize(int x) {
         int r = find(x);
         return arr[r].set_size;

@@ -75,13 +75,21 @@ StatusType Huntech::add_hunter(int hunterId,
         squad->addHunter(hunterIndex, nenType, aura, &prevLast);
 
         if (prevLast >= 0) {
-            auto offsets = hunters.getOffsets(prevLast);
+            int knownRoot = squad->getRootHunterIndex();
+            NenAbility prevNen = squad->getLastHunterNen();
+            int prevFights = squad->getLastHunterFights();
+            
+            auto offsets = hunters.getOffsets_add_hunter(knownRoot, prevNen, prevFights);
             NenAbility prevAccumulatedNen =
                 offsets.nen + hunters.infoOfElement(prevLast)->nenAbility;
 
-            int fightsOffset = -squad->getFightCount();
-
-            hunters.unite(prevLast, hunterIndex, prevAccumulatedNen, fightsOffset);
+            hunters.setParentChain(hunterIndex, prevLast, knownRoot,
+                                   prevAccumulatedNen, -squad->getFightCount(),
+                                   offsets.nen, offsets.fights);
+            
+            NenAbility newNen = prevNen + hunters.infoOfElement(prevLast)->nenAbility;
+            int newFights = prevFights + (-squad->getFightCount() - offsets.fights);
+            squad->setLastHunterOffsets(newNen, newFights);
         }
 
         hunterIdMap.insert(hunterId, hunterInfo);
@@ -254,8 +262,16 @@ StatusType Huntech::force_join(int forcingSquadId, int forcedSquadId) {
 
             int newRoot = hunters.find(lastForcingIndex);
             hunters.infoOfRoot(newRoot).squad = forcing;
+            forcing->setRootHunterIndex(newRoot);
 
             forcing->absorb(forced.get());
+            
+            int newLastIndex = forcing->getLastHunterIndex();
+            auto newLastOffsets = hunters.getOffsets(newLastIndex);
+            auto rootAdj = hunters.getRootAdjustment(newRoot);
+            NenAbility newNen = newLastOffsets.nen - rootAdj.nen;
+            int newFights = newLastOffsets.fights - rootAdj.fights;
+            forcing->setLastHunterOffsets(newNen, newFights);
         } else {
             forcing->addExperience(forced->getExperience());
         }
