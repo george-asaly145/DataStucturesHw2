@@ -198,4 +198,4 @@ public:
     }
 };
 
-#endif // UNION_FIND_H
+#endif

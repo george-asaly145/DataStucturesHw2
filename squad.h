@@ -68,4 +68,4 @@ public:
     }
 };
 
-#endif // SQUAD_H
+#endif

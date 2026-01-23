@@ -16,4 +16,4 @@ struct HunterElemInfo {
         : hunterId(id), nenAbility(nen), aura(a), initialFights(fights) {}
 };
 
-#endif // HUNTER_H
+#endif

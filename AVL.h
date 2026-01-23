@@ -229,20 +229,6 @@ public:
         return root->key;
     }
 
-    void deleteData() {
-        deleteDataHelper(root);
-        root = nullptr;
-    }
-
-    void deleteDataHelper(Node *curr) {
-        if (!curr) {
-            return;
-        }
-        deleteDataHelper(curr->left);
-        deleteDataHelper(curr->right);
-        delete curr->data;
-        delete curr;
-    }
     int size(Node* n) const {
         return n ? n->subtreeSize : 0;
     }
